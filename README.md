@@ -12,7 +12,7 @@ These are the official open-data APIs for Swedish public transport, including Ö
 They return both scheduled and real-time departure times. The integration uses:
 
 * `GET https://realtime-api.trafiklab.se/v1/stops/name/{name}?key=…` to find the stop
-* `GET https://realtime-api.trafiklab.se/v1/departures/{stop id}?key=…` for the departures in the next 60 minutes
+* `GET https://realtime-api.trafiklab.se/v1/departures/{stop id}[/{time}]?key=…` for one-hour departure windows
 
 The API is free, but you need an API key:
 
@@ -21,8 +21,9 @@ The API is free, but you need an API key:
 3. Copy the API key.
 
 The Trafiklab API caches departure boards for 60 seconds, so the integration polls once a minute.
-For one stop that is about 45 000 requests per month. Check that this fits the quota of your Trafiklab key
-if you add many stops.
+The integration searches up to four hours ahead, stopping when it has enough matching departures.
+For one stop that is approximately 45,000–180,000 requests per month. Check that this fits the quota
+of your Trafiklab key if you add many stops.
 
 ## Installation
 
@@ -57,6 +58,7 @@ Click **Configure** on the integration to change:
 Each stop gets the sensors `Departure 1` … `Departure N`. Each sensor is a timestamp sensor holding the
 expected departure time, which is the real-time estimate when there is one and the scheduled time otherwise.
 Home Assistant shows it as, for example, "in 4 minutes". Departures that have already left are skipped.
+If fewer than the configured number of departures are found within four hours, the remaining sensors are unknown.
 
 Attributes:
 

@@ -15,6 +15,7 @@ CONF_LINES: Final = "lines"
 
 DEFAULT_DEPARTURES: Final = 5
 MAX_DEPARTURES: Final = 20
+DEPARTURE_LOOKAHEAD_HOURS: Final = 4
 
 # The Trafiklab Timetables API caches departure boards for 60 seconds, so
 # polling more often would not give fresher data.
