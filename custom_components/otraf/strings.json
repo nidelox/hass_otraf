@@ -1,0 +1,61 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Östgötatrafiken",
+        "description": "Departures are read from the Trafiklab realtime API. Get a free API key for \"Trafiklab Realtime APIs\" at https://www.trafiklab.se/ and search for your stop by name.",
+        "data": {
+          "api_key": "Trafiklab API key",
+          "search": "Stop name"
+        },
+        "data_description": {
+          "search": "For example \"Byttsätter\" or \"Linköpings resecentrum\"."
+        }
+      },
+      "stop": {
+        "title": "Select stop",
+        "data": {
+          "stop_id": "Stop"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Update API key",
+        "description": "The Trafiklab API key for {stop} was rejected. Enter a new key.",
+        "data": {
+          "api_key": "Trafiklab API key"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect to the Trafiklab API.",
+      "invalid_auth": "The API key was rejected.",
+      "no_stops": "No stops matched the name.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This stop is already configured.",
+      "reauth_successful": "The API key was updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Departure options",
+        "data": {
+          "departures": "Number of departures to show",
+          "lines": "Only show these lines"
+        },
+        "data_description": {
+          "lines": "Comma separated list of line numbers, for example \"3, 13\". Leave empty to show all lines."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "departure": {
+        "name": "Departure {number}"
+      }
+    }
+  }
+}

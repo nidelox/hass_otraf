@@ -1,0 +1,61 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Östgötatrafiken",
+        "description": "Avgångarna hämtas från Trafiklabs realtids-API. Skaffa en gratis API-nyckel för \"Trafiklab Realtime APIs\" på https://www.trafiklab.se/ och sök efter din hållplats.",
+        "data": {
+          "api_key": "Trafiklab API-nyckel",
+          "search": "Hållplatsens namn"
+        },
+        "data_description": {
+          "search": "Till exempel \"Byttsätter\" eller \"Linköpings resecentrum\"."
+        }
+      },
+      "stop": {
+        "title": "Välj hållplats",
+        "data": {
+          "stop_id": "Hållplats"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Uppdatera API-nyckel",
+        "description": "Trafiklab-nyckeln för {stop} godtogs inte. Ange en ny nyckel.",
+        "data": {
+          "api_key": "Trafiklab API-nyckel"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Kunde inte ansluta till Trafiklabs API.",
+      "invalid_auth": "API-nyckeln godtogs inte.",
+      "no_stops": "Inga hållplatser matchade namnet.",
+      "unknown": "Oväntat fel."
+    },
+    "abort": {
+      "already_configured": "Hållplatsen är redan konfigurerad.",
+      "reauth_successful": "API-nyckeln har uppdaterats."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Avgångsinställningar",
+        "data": {
+          "departures": "Antal avgångar att visa",
+          "lines": "Visa endast dessa linjer"
+        },
+        "data_description": {
+          "lines": "Kommaseparerad lista med linjenummer, t.ex. \"3, 13\". Lämna tomt för att visa alla linjer."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "departure": {
+        "name": "Avgång {number}"
+      }
+    }
+  }
+}
