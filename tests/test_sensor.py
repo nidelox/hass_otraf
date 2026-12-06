@@ -7,6 +7,7 @@ from http import HTTPStatus
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_API_KEY, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.otraf.const import (
@@ -111,3 +112,25 @@ async def test_unload(hass: HomeAssistant, aioclient_mock, departures_response) 
     await hass.async_block_till_done()
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert entry.state is ConfigEntryState.NOT_LOADED
+
+
+async def test_fewer_departures_removes_sensors(
+    hass: HomeAssistant, aioclient_mock, departures_response
+) -> None:
+    """Lowering the number of departures removes the extra sensors."""
+    aioclient_mock.get(DEPARTURES_URL, json=departures_response)
+    entry = _entry()
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.byttsatter_departure_3") is not None
+
+    hass.config_entries.async_update_entry(
+        entry, options={CONF_DEPARTURES: 1, CONF_LINES: ""}
+    )
+    await hass.async_block_till_done()
+
+    registry = er.async_get(hass)
+    assert registry.async_get("sensor.byttsatter_departure_1") is not None
+    assert registry.async_get("sensor.byttsatter_departure_2") is None
+    assert registry.async_get("sensor.byttsatter_departure_3") is None

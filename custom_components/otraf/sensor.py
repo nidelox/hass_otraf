@@ -7,6 +7,7 @@ from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -40,9 +41,22 @@ async def async_setup_entry(
     """Set up departure sensors for a config entry."""
     coordinator = entry.runtime_data
     count = int(entry.options.get(CONF_DEPARTURES, DEFAULT_DEPARTURES))
+
+    # Remove sensors left over from a previously higher number of departures.
+    wanted = {_unique_id(coordinator.stop_id, index) for index in range(count)}
+    registry = er.async_get(hass)
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if entity.domain == "sensor" and entity.unique_id not in wanted:
+            registry.async_remove(entity.entity_id)
+
     async_add_entities(
         OtrafDepartureSensor(coordinator, index) for index in range(count)
     )
+
+
+def _unique_id(stop_id: str, index: int) -> str:
+    """Return the unique id of the n:th departure sensor."""
+    return f"{stop_id}_departure_{index + 1}"
 
 
 class OtrafDepartureSensor(CoordinatorEntity[OtrafCoordinator], SensorEntity):
@@ -58,7 +72,7 @@ class OtrafDepartureSensor(CoordinatorEntity[OtrafCoordinator], SensorEntity):
         super().__init__(coordinator)
         self._index = index
         stop_id = coordinator.stop_id
-        self._attr_unique_id = f"{stop_id}_departure_{index + 1}"
+        self._attr_unique_id = _unique_id(stop_id, index)
         self._attr_translation_placeholders = {"number": str(index + 1)}
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, stop_id)},
