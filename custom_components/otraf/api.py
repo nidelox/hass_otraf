@@ -54,6 +54,7 @@ class Departure:
     transport_mode: str | None = None
     agency: str | None = None
     stop_name: str | None = None
+    stop_id: str | None = None
     trip_id: str | None = None
     alerts: tuple[str, ...] = field(default_factory=tuple)
 
@@ -112,6 +113,7 @@ def parse_departure(data: dict[str, Any]) -> Departure | None:
         transport_mode=route.get("transport_mode"),
         agency=(data.get("agency") or {}).get("name"),
         stop_name=(data.get("stop") or {}).get("name"),
+        stop_id=(data.get("stop") or {}).get("id"),
         trip_id=(data.get("trip") or {}).get("trip_id"),
         alerts=alerts,
     )
@@ -161,9 +163,14 @@ class OtrafApiClient:
             if item.get("id") is not None
         ]
 
-    async def async_get_departures(self, stop_id: str) -> list[Departure]:
-        """Return the departures from a stop during the next hour."""
-        data = await self._request(f"departures/{quote(str(stop_id), safe='')}")
+    async def async_get_departures(
+        self, stop_id: str, start: datetime | None = None
+    ) -> list[Departure]:
+        """Return departures from a stop in a one-hour window."""
+        path = f"departures/{quote(str(stop_id), safe='')}"
+        if start is not None:
+            path += f"/{start.astimezone(TIMEZONE):%Y-%m-%dT%H:%M}"
+        data = await self._request(path)
         departures = [
             departure
             for item in data.get("departures") or ()

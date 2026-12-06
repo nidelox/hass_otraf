@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -22,6 +23,15 @@ DEPARTURES_URL = f"{API_BASE_URL}/departures/{STOP_ID}"
 def auto_enable_custom_integrations(enable_custom_integrations):
     """Enable custom integrations in all tests."""
     return
+
+
+@pytest.fixture
+def empty_future_departures(aioclient_mock):
+    """Return no departures for future one-hour windows."""
+    aioclient_mock.get(
+        re.compile(rf"{re.escape(DEPARTURES_URL)}/\d{{4}}-\d\d-\d\dT\d\d:\d\d"),
+        json={"departures": []},
+    )
 
 
 def _local(minutes: int) -> str:

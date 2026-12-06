@@ -109,7 +109,9 @@ async def test_already_configured(
     assert result["reason"] == "already_configured"
 
 
-async def test_options_flow(hass: HomeAssistant, aioclient_mock) -> None:
+async def test_options_flow(
+    hass: HomeAssistant, aioclient_mock, empty_future_departures
+) -> None:
     """The number of departures and line filter can be changed."""
     aioclient_mock.get(DEPARTURES_URL, json={"departures": []})
     entry = MockConfigEntry(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timedelta
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_API_KEY
@@ -13,7 +14,15 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import Departure, OtrafApiClient, OtrafAuthError, OtrafError
-from .const import CONF_LINES, CONF_STOP_ID, DOMAIN, SCAN_INTERVAL
+from .const import (
+    CONF_DEPARTURES,
+    CONF_LINES,
+    CONF_STOP_ID,
+    DEFAULT_DEPARTURES,
+    DEPARTURE_LOOKAHEAD_HOURS,
+    DOMAIN,
+    SCAN_INTERVAL,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -48,18 +57,47 @@ class OtrafCoordinator(DataUpdateCoordinator[list[Departure]]):
 
     async def _async_update_data(self) -> list[Departure]:
         """Fetch departures from the API."""
+        lines = parse_lines(self.config_entry.options.get(CONF_LINES))
+        count = int(self.config_entry.options.get(CONF_DEPARTURES, DEFAULT_DEPARTURES))
+        now = dt_util.utcnow()
+        start = now.replace(second=0, microsecond=0)
+        departures: list[Departure] = []
+        seen: set[Departure | tuple[str, datetime, str | None, str | None]] = set()
         try:
-            departures = await self.client.async_get_departures(self.stop_id)
+            for hour in range(DEPARTURE_LOOKAHEAD_HOURS):
+                window = await self.client.async_get_departures(
+                    self.stop_id, start + timedelta(hours=hour) if hour else None
+                )
+                keys = {
+                    departure: (
+                        (
+                            departure.trip_id,
+                            departure.scheduled,
+                            departure.stop_id,
+                            departure.agency,
+                        )
+                        if departure.trip_id
+                        else departure
+                    )
+                    for departure in window
+                }
+                departures.extend(
+                    departure
+                    for departure in window
+                    if keys[departure] not in seen
+                    and departure.expected >= now
+                    and (not lines or departure.line.casefold() in lines)
+                )
+                seen.update(keys.values())
+                departures.sort(key=lambda departure: departure.expected)
+                if (
+                    len(departures) >= count
+                    and departures[count - 1].expected
+                    < start + timedelta(hours=hour + 1)
+                ):
+                    break
         except OtrafAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except OtrafError as err:
             raise UpdateFailed(str(err)) from err
-
-        lines = parse_lines(self.config_entry.options.get(CONF_LINES))
-        now = dt_util.now()
-        return [
-            departure
-            for departure in departures
-            if departure.expected >= now
-            and (not lines or departure.line.casefold() in lines)
-        ]
+        return departures[:count]

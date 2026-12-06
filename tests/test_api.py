@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from http import HTTPStatus
 
 import pytest
@@ -81,6 +82,15 @@ async def test_get_departures_sorted(
     assert [d.line for d in departures] == ["3", "3", "13", "21"]
     assert departures[-1].canceled is True
     assert departures[-1].alerts == ("Inställd",)
+
+
+async def test_get_departures_at_time(hass: HomeAssistant, aioclient_mock) -> None:
+    """Future window times are formatted in Swedish local time."""
+    aioclient_mock.get(f"{DEPARTURES_URL}/2026-12-06T19:00", json={"departures": []})
+    client = OtrafApiClient(async_get_clientsession(hass), API_KEY)
+    assert await client.async_get_departures(
+        STOP_ID, datetime(2026, 12, 6, 18, 0, tzinfo=timezone.utc)
+    ) == []
 
 
 @pytest.mark.parametrize(
