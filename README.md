@@ -21,9 +21,11 @@ The API is free, but you need an API key:
 3. Copy the API key.
 
 The Trafiklab API caches departure boards for 60 seconds, so the integration polls once a minute.
-The integration searches up to four hours ahead, stopping when it has enough matching departures.
-For one stop that is approximately 45,000–180,000 requests per month. Check that this fits the quota
-of your Trafiklab key if you add many stops.
+The integration refreshes the nearest-hour board each minute and searches up to four hours ahead,
+stopping when it has enough matching departures. Further-ahead windows are cached and reused because
+their timetable data is treated as static until it enters the nearest hour. For one stop this is
+approximately 45,000 requests per month, plus occasional requests for uncached future windows. Check
+that this fits the quota of your Trafiklab key if you add many stops.
 
 ## Installation
 

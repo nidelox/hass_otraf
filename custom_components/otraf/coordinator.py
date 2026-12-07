@@ -54,20 +54,41 @@ class OtrafCoordinator(DataUpdateCoordinator[list[Departure]]):
         self.client = OtrafApiClient(
             async_get_clientsession(hass), entry.data[CONF_API_KEY]
         )
+        self._departure_windows: dict[datetime, list[Departure]] = {}
 
     async def _async_update_data(self) -> list[Departure]:
         """Fetch departures from the API."""
         lines = parse_lines(self.config_entry.options.get(CONF_LINES))
         count = int(self.config_entry.options.get(CONF_DEPARTURES, DEFAULT_DEPARTURES))
         now = dt_util.utcnow()
-        start = now.replace(second=0, microsecond=0)
+        first_window_start = now.replace(minute=0, second=0, microsecond=0)
+        future_starts = {
+            first_window_start + timedelta(hours=hour)
+            for hour in range(1, DEPARTURE_LOOKAHEAD_HOURS)
+        }
+        self._departure_windows = {
+            start: window
+            for start, window in self._departure_windows.items()
+            if start in future_starts
+        }
         departures: list[Departure] = []
         seen: set[Departure | tuple[str, datetime, str | None, str | None]] = set()
         try:
             for hour in range(DEPARTURE_LOOKAHEAD_HOURS):
-                window = await self.client.async_get_departures(
-                    self.stop_id, start + timedelta(hours=hour) if hour else None
-                )
+                window_end: datetime
+                if hour == 0:
+                    window = await self.client.async_get_departures(self.stop_id, None)
+                    window_end = now + timedelta(hours=1)
+                else:
+                    window_start = first_window_start + timedelta(hours=hour)
+                    window_end = window_start + timedelta(hours=1)
+                    if window_start not in self._departure_windows:
+                        self._departure_windows[window_start] = (
+                            await self.client.async_get_departures(
+                                self.stop_id, window_start
+                            )
+                        )
+                    window = self._departure_windows[window_start]
                 keys = {
                     departure: (
                         (
@@ -86,6 +107,7 @@ class OtrafCoordinator(DataUpdateCoordinator[list[Departure]]):
                     for departure in window
                     if keys[departure] not in seen
                     and departure.expected >= now
+                    and (hour == 0 or departure.expected >= now + timedelta(hours=1))
                     and (not lines or departure.line.casefold() in lines)
                 )
                 seen.update(keys.values())
@@ -93,7 +115,7 @@ class OtrafCoordinator(DataUpdateCoordinator[list[Departure]]):
                 if (
                     len(departures) >= count
                     and departures[count - 1].expected
-                    < start + timedelta(hours=hour + 1)
+                    < window_end
                 ):
                     break
         except OtrafAuthError as err:
