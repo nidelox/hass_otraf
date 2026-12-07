@@ -148,24 +148,27 @@ async def test_delayed_departure_does_not_hide_earlier_later_window(
     assert hass.states.get("sensor.byttsatter_departure_1").attributes["line"] == "2"
 
 
-async def test_refresh_updates_later_departure_sensors(hass: HomeAssistant) -> None:
-    """All sensors update when later windows return different departures."""
+async def test_refresh_reuses_cached_later_departure_sensors(
+    hass: HomeAssistant,
+) -> None:
+    """Only the nearest-hour window is queried again on refresh."""
     first = parse_departure(make_departure("1", "A", 10))
     later = parse_departure(make_departure("2", "B", 70))
-    updated = parse_departure(make_departure("3", "C", 80))
     entry = _entry(**{CONF_DEPARTURES: 2})
     entry.add_to_hass(hass)
     with patch(
         "custom_components.otraf.api.OtrafApiClient.async_get_departures",
-        side_effect=[[first], [later], [first], [updated]],
+        side_effect=[[first], [later], [first]],
     ) as fetch:
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
         assert hass.states.get("sensor.byttsatter_departure_2").attributes["line"] == "2"
+        assert fetch.call_count == 2
         await entry.runtime_data.async_refresh()
         await hass.async_block_till_done()
-    assert fetch.call_count == 4
-    assert hass.states.get("sensor.byttsatter_departure_2").attributes["line"] == "3"
+    assert fetch.call_count == 3
+    assert fetch.call_args_list[-1].args == (STOP_ID, None)
+    assert hass.states.get("sensor.byttsatter_departure_2").attributes["line"] == "2"
 
 
 async def test_no_departures_stops_after_four_hours(hass: HomeAssistant) -> None:
@@ -178,7 +181,10 @@ async def test_no_departures_stops_after_four_hours(hass: HomeAssistant) -> None
     ) as fetch:
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
-    assert fetch.call_count == 4
+        assert fetch.call_count == 4
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+    assert fetch.call_count == 5
     assert hass.states.get("sensor.byttsatter_departure_1").state == STATE_UNKNOWN
 
 
